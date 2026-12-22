@@ -58,10 +58,16 @@ async function writeProperty(issueKey, text, by) {
 
 const projectOf = issueKey => String(issueKey || '').split('-')[0];
 
+// The graph changes rarely, and every panel poll needs it: kept in memory for 30 s per warm function instance, so a
+// poll reads Forge storage once (the results), not three times. Writes below clear the cache.
+const graphCache = new Map();
 async function readGraph(projectKey) {
+    const hit = graphCache.get(projectKey);
+    if (hit && Date.now() - hit.at < 30000) return hit.value;
     const stored = (await kvs.get(`graph:${projectKey}`)) || (await kvs.get('graph:default'));
-    if (stored) return stored;
-    return { text: `${JSON.stringify(defaultGraph, null, 2)}\n`, mtime: 1 };
+    const value = stored || { text: `${JSON.stringify(defaultGraph, null, 2)}\n`, mtime: 1 };
+    graphCache.set(projectKey, { at: Date.now(), value });
+    return value;
 }
 
 const emptySession = name => `${JSON.stringify({ name, graph: 'graph.json', env: 'local', tabs: [], links: [] }, null, 2)}\n`;
@@ -122,7 +128,7 @@ resolver.define('write', async ({ payload, context }) => {
         }
         if (payload.name === 'graph.json') {
             const value = { text: payload.text, mtime: Date.now() };
-            await kvs.set(`graph:${projectKey}`, value);
+            graphCache.delete(projectKey); await kvs.set(`graph:${projectKey}`, value);
             return { mtime: value.mtime };
         }
         return { error: `${payload.name} can't be kept on the issue` };
@@ -557,7 +563,7 @@ async function importGraph(projectKey, pageId) {
     if (!graph) throw new Error(`"${page?.title || pageId}" has no graph.json code block with "apps"`);
     if (graph.environments && (typeof graph.environments !== 'object' || Array.isArray(graph.environments))) throw new Error('its "environments" must be an object');
     const value = { text: `${JSON.stringify(graph, null, 2)}\n`, mtime: Date.now() };
-    await kvs.set(`graph:${projectKey}`, value);
+    graphCache.delete(projectKey); await kvs.set(`graph:${projectKey}`, value);
     const base = page._links?.base || `${await siteUrl()}/wiki`;
     await kvs.set(`graphsource:${projectKey}`, { id: String(page.id), title: page.title, url: `${base}${page._links?.webui || ''}`, version: page.version?.number, at: Date.now() });
     return { title: page.title, apps: graph.apps.length, environments: Object.keys(graph.environments || {}) };
@@ -713,7 +719,7 @@ export async function saveGraph(payload) {
                 if (!app.routes?.length && was?.routes?.length) app.routes = was.routes;
             }
         } catch { /* nothing to keep */ }
-        await kvs.set(`graph:${projectKey}`, { text: `${JSON.stringify(clean, null, 2)}\n`, mtime: Date.now() });
+        graphCache.delete(projectKey); await kvs.set(`graph:${projectKey}`, { text: `${JSON.stringify(clean, null, 2)}\n`, mtime: Date.now() });
         if (payload?.sourcePageId) {
             try {
                 const page = await confluence(route`/wiki/api/v2/pages/${String(payload.sourcePageId)}`);
@@ -795,7 +801,7 @@ async function getRoutes_(payload) {
                     const known = new Set(app.routes.map(r => `${r.method} ${r.path}`));
                     const added = found.filter(r => !known.has(`${r.method} ${r.path}`));
                     app.routes.push(...added);
-                    if (added.length) await kvs.set(`graph:${projectKey}`, { text: `${JSON.stringify(graph, null, 2)}\n`, mtime: Date.now() });
+                    if (added.length) { graphCache.delete(projectKey); await kvs.set(`graph:${projectKey}`, { text: `${JSON.stringify(graph, null, 2)}\n`, mtime: Date.now() }); }
                     notes.push(`Read ${found.length} route(s) from ${url} (${added.length} new, saved in the graph).`);
                     // ... and in the knowledge store, when the project has one (best effort)
                     if (added.length && await kvs.get(`kvpage:${projectKey}`)) {
@@ -897,7 +903,7 @@ async function graphFromRows(projectKey, rows, page) {
     const text = `${JSON.stringify(graph, null, 2)}\n`;
     const stored = await kvs.get(`graph:${projectKey}`);
     if (stored?.text !== text) {
-        await kvs.set(`graph:${projectKey}`, { text, mtime: Date.now() });
+        graphCache.delete(projectKey); await kvs.set(`graph:${projectKey}`, { text, mtime: Date.now() });
         slog(projectKey, 'graph rebuilt:', graph.apps.map(a => a.id).join(', ') || 'no apps');
     }
     await kvs.set(`kvsource:${projectKey}`, { id: String(page.id), version: page.version?.number, url: await pageLink(page), at: Date.now() });

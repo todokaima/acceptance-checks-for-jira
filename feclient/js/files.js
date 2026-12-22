@@ -120,7 +120,7 @@ class IssueFolder {
         this.kind = 'issue';
         this.label = info.issueKey;
         this.info = info;
-        this.pollMs = 3000;   // every poll is a call to the app's backend: not every second
+        this.pollMs = 5000;   // every poll is a call to the app's backend: not every second
         this.stats = null;
     }
     async stat() {

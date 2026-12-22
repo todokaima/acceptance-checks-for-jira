@@ -191,7 +191,12 @@ async function poll() {
     }
 }
 // Every second, or slower where the folder asks (inside Jira every read is a call to the app's backend)
-(function tick() { poll().finally(() => setTimeout(tick, folder?.pollMs || 1000)); })();
+// Inside Jira every poll is a call to the app's backend (and Forge storage reads): no polling while the tab is hidden
+(function tick() {
+    if (document.hidden && folder?.kind === 'issue') { setTimeout(tick, 1000); return; }
+    poll().finally(() => setTimeout(tick, folder?.pollMs || 1000));
+})();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
 function applyExternal(text) {
     let theirs;
