@@ -37,7 +37,6 @@ services:
 
   shop:
     image: ${HUB:-todokaima}/acceptance-shop:1.0
-    ports: ["8085:8085"]
     environment:
       DB_URL: jdbc:postgresql://shop-db:5432/testdb?prepareThreshold=0
       KAFKA_BOOTSTRAP: kafka:9092
@@ -48,7 +47,6 @@ services:
 
   kitchen:
     image: ${HUB:-todokaima}/acceptance-kitchen:1.0
-    ports: ["8086:8086"]
     environment:
       DB_URL: jdbc:postgresql://kitchen-db:5432/testdb2?prepareThreshold=0
       KAFKA_BOOTSTRAP: kafka:9092
@@ -60,7 +58,6 @@ services:
   gateway:
     image: ${HUB:-todokaima}/acceptance-gateway:1.0
     command: ["--route", "/shop=http://shop:8085", "--route", "/kitchen=http://kitchen:8086"]
-    ports: ["8090:8090"]
     depends_on: [shop, kitchen]
 
   tunnel:

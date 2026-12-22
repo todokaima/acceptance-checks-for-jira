@@ -44,24 +44,25 @@ If the panel says "Failed to fetch" on its very first load, reload the issue onc
 
 ### 3. Run the checks against the demo services (about 5 min, only Docker needed)
 ```bash
-git clone https://github.com/todokaima/acceptance-checks-for-jira && cd acceptance-checks-for-jira/release
-docker compose up -d                       # shop, kitchen, their databases, Kafka, the gateway, a tunnel
-docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com'
+git clone https://github.com/todokaima/acceptance-checks-for-jira && cd acceptance-checks-for-jira
+./release/start-demo.sh SHOP        # your Jira project key
 ```
-The address can take a minute or two to start answering. Check it with `curl <address>/shop/products`.
+It pulls the images from Docker Hub (shop, kitchen, their databases, Kafka, the gateway, a Cloudflare tunnel), waits
+for the tunnel and prints two rows. Add them to the table on the **knowledge store page** in Confluence:
 
-Then, in the **knowledge store page** in Confluence, add two rows to the table:
+| Key | Value |
+|---|---|
+| `env.local-judge.label` | `Judge's laptop` |
+| `env.local-judge.gateway` | `https://<the address it printed>` |
 
-| Key | Value | Note |
-|---|---|---|
-| `env.local-judge.label` | `Judge's laptop` | |
-| `env.local-judge.gateway` | `https://<the address>` | |
+(With `local/.env` holding `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` and `ATLASSIAN_SITE`, the script adds them itself.)
+A new address can take a few minutes to start answering; the script says when it's ready.
 
 In the panel: **☰ → ⟳ Reload from the store**, set the **env** picker to **Judge's laptop**, then **▶ Run flow**.
 For the example above, everything passes except **AC6**: the shop accepts a price of 150, a real bug the checks find.
 Then ask the agent: "Explain the last run's results" and "File a bug for the failing check".
 
-`docker compose down` stops everything.
+`docker compose -f release/compose.yaml down` stops everything.
 
 ## How the addresses work
 A check says `shop/products`, not a URL. The panel resolves it for the chosen environment, in this order:
