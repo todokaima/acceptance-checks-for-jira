@@ -1,0 +1,5 @@
+# Breakpoints for this version of service2, one "class:line" per line, committed with the code (see service1's).
+com.example.service2.TicketController:68         # POST /tickets from service1: the ticket is stored
+com.example.service2.TicketController:80         # ready(): the prep time is up
+com.example.service2.OrderEventsListener:46      # orders.events said done: the ticket is served
+com.example.service2.TicketController:96         # PUT /tickets/{id}: the ticket's quantity

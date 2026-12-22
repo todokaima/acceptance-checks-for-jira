@@ -1,0 +1,165 @@
+{
+  "name": "Order a dish from the menu",
+  "graph": "graph.json",
+  "env": "local",
+  "variables": {
+    "quantity": "2"
+  },
+  "tabs": [
+    {
+      "id": "menu",
+      "kind": "http",
+      "label": "the menu",
+      "method": "GET",
+      "url": "kitchen/menu",
+      "asserts": [
+        {
+          "path": "status",
+          "op": "==",
+          "expected": "200"
+        },
+        {
+          "path": "length",
+          "op": ">",
+          "expected": "0"
+        },
+        {
+          "path": "[0].prepSeconds",
+          "op": "is",
+          "expected": "number"
+        }
+      ],
+      "extractor": "product = [0].name",
+      "extracts": [
+        {
+          "path": "price = [0].price"
+        }
+      ],
+      "after": "# python (Pyodide, in the browser): the whole menu is prev[\"json\"]\nmenu = prev[\"json\"]\nprint(len(menu), \"dishes:\", \", \".join(d[\"name\"] for d in menu))\nset(\"menuSize\", len(menu))",
+      "afterHidden": false,
+      "layout": "40,40,520,"
+    },
+    {
+      "id": "order",
+      "kind": "http",
+      "label": "place an order",
+      "method": "POST",
+      "url": "shop/orders",
+      "body": "{\"product\": \"$(product)\", \"quantity\": $(quantity)}",
+      "before": "# each run(...) is one variation of the order, with the status it should get\nrun(quantity=2, expect=201)\nrun(quantity=5, expect=201)\nrun(quantity=0, expect=400)   # refused: at least 1",
+      "beforeHidden": false,
+      "asserts": [
+        {
+          "path": "status",
+          "op": "==",
+          "expected": "$(expect)"
+        }
+      ],
+      "extractor": "processingId",
+      "extracts": [
+        {
+          "path": "orderState = state"
+        }
+      ],
+      "layout": "775,541,520,",
+      "note": "PO: an order of 0 must be refused with 400; any positive quantity is accepted with 201."
+    },
+    {
+      "id": "check",
+      "kind": "http",
+      "label": "the order and its ticket",
+      "method": "GET",
+      "url": "shop/orders/$(processingId)",
+      "asserts": [
+        {
+          "path": "status",
+          "op": "==",
+          "expected": "200"
+        },
+        {
+          "path": "product",
+          "op": "==",
+          "expected": "$(product)"
+        },
+        {
+          "path": "ticket.state",
+          "op": "exists",
+          "expected": ""
+        },
+        {
+          "path": "state",
+          "op": "matches",
+          "expected": "^(created|done)$"
+        }
+      ],
+      "extractor": "ticketState = ticket.state",
+      "layout": "1548,1295,520,"
+    },
+    {
+      "id": "ticket",
+      "kind": "http",
+      "label": "the kitchen's ticket",
+      "method": "GET",
+      "url": "kitchen/tickets/$(processingId)",
+      "asserts": [
+        {
+          "path": "status",
+          "op": "==",
+          "expected": "200"
+        },
+        {
+          "path": "processingId",
+          "op": "==",
+          "expected": "$(processingId)"
+        },
+        {
+          "path": "quantity",
+          "op": "==",
+          "expected": "2"
+        }
+      ],
+      "layout": "2346,459,520,"
+    },
+    {
+      "id": "change",
+      "kind": "http",
+      "label": "change the order",
+      "method": "PUT",
+      "url": "shop/orders/$(processingId)",
+      "body": "{\"quantity\": 3}",
+      "asserts": [
+        {
+          "path": "status",
+          "op": "==",
+          "expected": "200"
+        },
+        {
+          "path": "quantity",
+          "op": "==",
+          "expected": "3"
+        }
+      ],
+      "layout": "2977,1497,520,"
+    }
+  ],
+  "links": [
+    {
+      "from": "menu",
+      "to": "order",
+      "when": "exists product"
+    },
+    {
+      "from": "check",
+      "to": "ticket"
+    },
+    {
+      "from": "ticket",
+      "to": "change",
+      "stop": true
+    },
+    {
+      "from": "order",
+      "to": "check"
+    }
+  ]
+}

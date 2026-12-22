@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acceptance checks architecture</title>
+<meta name="claude:search" content="An explainer for a Jira app that turns a story's acceptance criteria into runnable HTTP checks, with a Rovo agent that writes them. It shows where each part runs, what works today, how to extend it and the target architecture, as diagrams on a deep navy page. Architecture overview, system map, project status page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#121d45;--line:#2a3870;--ink:#e8ecff;--soft:#aab4dd;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.05;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800}
+h2{font-size:clamp(26px,3.4vw,38px);font-weight:800}
+h3{font-size:19px;font-weight:700;margin-top:1.2em}
+p{max-width:70ch}
+a{color:var(--teal)}
+code{font:14px "Red Hat Mono",monospace;background:#1a2658;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:#070d24;border:1px solid var(--line);border-radius:8px;padding:14px;font:14px/1.5 "Red Hat Mono",monospace;margin:0}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.alt{background:#0f1a3f}
+nav{position:sticky;top:0;z-index:5;background:rgba(11,20,51,.94);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:6px max(5vw,16px)}
+nav a{flex:none;color:var(--soft);text-decoration:none;padding:10px 12px;border-radius:6px;font-weight:500}
+nav a:hover,nav a:focus-visible{color:var(--ink);background:var(--panel);outline:2px solid var(--teal)}
+.scroll{overflow-x:auto}
+.lead{font-size:19px;color:var(--soft);max-width:62ch}
+figure{margin:24px 0 0}
+figure .scroll{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+figure svg{display:block;width:100%;min-width:760px;height:auto;color:var(--ink)}
+figcaption{color:var(--soft);font-size:15px;margin-top:10px;max-width:80ch}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin-top:18px}
+.col{background:var(--panel);border-radius:12px;padding:18px 20px;border-top:6px solid var(--c)}
+.col h3{margin-top:0;color:var(--c)}
+.col ul{margin:0;padding-left:20px}
+.col li{margin:6px 0}
+table{border-collapse:collapse;width:100%;margin-top:14px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--soft);font-weight:600;font-size:14px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.ok{background:#16454a;color:#9ff0f3}.todo{background:#5a2216;color:#ffb8a8}.new{background:#4d4716;color:var(--yel)}
+.steps{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;background:var(--panel);border-radius:10px;padding:12px 14px}
+.steps li::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--blue);font:700 17px "Red Hat Display"}
+.where{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:18px}
+.where div{background:var(--panel);border-radius:10px;padding:14px 16px;border-left:4px solid var(--c)}
+.where b{display:block;font-family:"Red Hat Display";font-size:18px;color:var(--c);margin-bottom:4px}
+.time{margin-top:18px;display:grid;gap:8px}
+.time div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center}
+.time span:first-child{font:600 15px "Red Hat Mono",monospace;color:var(--soft)}
+.time span:last-child{background:var(--panel);border-left:4px solid var(--c,var(--blue));padding:10px 14px;border-radius:6px}
+.note{font-size:14px;color:var(--soft)}
+.copy{float:right;margin:-4px 0 8px 8px;font:600 14px "Red Hat Text";background:var(--blue);color:#fff;border:0;border-radius:6px;min-height:44px;padding:0 16px;cursor:pointer}
+.copy:focus-visible{outline:2px solid var(--yel)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}.time div{grid-template-columns:1fr}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="in">
+<h1>Acceptance checks: Jira stories you can run</h1>
+<p class="lead">"restgraph" is a Forge app. A PO writes acceptance criteria and the Rovo agent turns them into HTTP checks. The developer then runs those checks from the Jira issue against their own local services, and the results go to Confluence and Jira bugs. The diagram shows what exists today and where each part runs.</p>
+
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1000 540" role="img" aria-label="Current architecture: the Rovo agent and the panel both call Forge functions in Atlassian's cloud, which keep the session on the Jira issue; the panel in the developer's browser runs the checks through Cloudflare tunnels against services on the developer's laptop.">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+</defs>
+<g font-family="Red Hat Text, sans-serif" font-size="13" fill="currentColor">
+<!-- zones -->
+<rect x="10" y="10" width="440" height="520" rx="14" fill="#0b1433" stroke="#3b4fd8" stroke-width="2"/>
+<text x="30" y="38" font-size="15" font-weight="700" fill="#8fa0ff">Atlassian cloud</text>
+<rect x="470" y="10" width="190" height="520" rx="14" fill="#0b1433" stroke="#4fc1c6" stroke-width="2"/>
+<text x="490" y="38" font-size="15" font-weight="700" fill="#4fc1c6">Developer's browser</text>
+<rect x="680" y="10" width="100" height="520" rx="14" fill="#0b1433" stroke="#556" stroke-dasharray="5 5"/>
+<text x="730" y="38" font-size="15" font-weight="700" fill="#aab4dd" text-anchor="middle">Internet</text>
+<rect x="800" y="10" width="190" height="520" rx="14" fill="#0b1433" stroke="#f7e463" stroke-width="2"/>
+<text x="820" y="38" font-size="15" font-weight="700" fill="#f7e463">Developer's laptop</text>
+
+<!-- atlassian boxes -->
+<rect x="30" y="60" width="170" height="70" rx="8" fill="#1a2658" stroke="#3b4fd8"/>
+<text x="115" y="88" text-anchor="middle" font-weight="700">Rovo agent</text>
+<text x="115" y="108" text-anchor="middle" fill="#aab4dd">LLM hosted by Atlassian</text>
+
+<rect x="30" y="180" width="170" height="70" rx="8" fill="#1a2658" stroke="#3b4fd8"/>
+<text x="115" y="208" text-anchor="middle" font-weight="700">Jira issue</text>
+<text x="115" y="228" text-anchor="middle" fill="#aab4dd">property: session JSON</text>
+
+<rect x="30" y="300" width="170" height="70" rx="8" fill="#1a2658" stroke="#3b4fd8"/>
+<text x="115" y="328" text-anchor="middle" font-weight="700">Forge storage</text>
+<text x="115" y="348" text-anchor="middle" fill="#aab4dd">results, graph, template</text>
+
+<rect x="30" y="420" width="170" height="70" rx="8" fill="#1a2658" stroke="#3b4fd8"/>
+<text x="115" y="448" text-anchor="middle" font-weight="700">Confluence</text>
+<text x="115" y="468" text-anchor="middle" fill="#aab4dd">pages + attachments</text>
+
+<rect x="250" y="130" width="180" height="290" rx="10" fill="#1a2658" stroke="#8fa0ff" stroke-width="2"/>
+<text x="340" y="158" text-anchor="middle" font-weight="700" font-size="14">Forge functions</text>
+<text x="340" y="176" text-anchor="middle" fill="#aab4dd">Node 22, src/index.js</text>
+<text x="268" y="210">panel resolver</text>
+<text x="268" y="228" fill="#aab4dd">info stat read write</text>
+<text x="268" y="246" fill="#aab4dd">publish, graph, template</text>
+<text x="268" y="282">7 agent actions</text>
+<text x="268" y="300" fill="#aab4dd">get-issue, save-session,</text>
+<text x="268" y="318" fill="#aab4dd">file-bug, publish-page …</text>
+<text x="268" y="354">trigger</text>
+<text x="268" y="372" fill="#aab4dd">on issue created</text>
+<text x="268" y="398" fill="#aab4dd">validate.js</text>
+
+<!-- arrows atlassian -->
+<path d="M200 95 H330 V130" fill="none" stroke="currentColor" marker-end="url(#a)"/>
+<text x="210" y="88" font-size="12">calls actions</text>
+<line x1="250" y1="215" x2="202" y2="215" stroke="currentColor" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="250" y1="335" x2="202" y2="335" stroke="currentColor" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M340 420 V455 H202" fill="none" stroke="currentColor" marker-end="url(#a)"/>
+<text x="215" y="478" font-size="12">publish (v2 API)</text>
+
+<!-- browser -->
+<rect x="490" y="130" width="150" height="230" rx="10" fill="#123a44" stroke="#4fc1c6" stroke-width="2"/>
+<text x="565" y="158" text-anchor="middle" font-weight="700" font-size="14">Acceptance panel</text>
+<text x="565" y="176" text-anchor="middle" fill="#aab4dd">iframe in the issue</text>
+<text x="505" y="210">board + cards</text>
+<text x="505" y="232">engine: chains,</text>
+<text x="505" y="250">variations, asserts</text>
+<text x="505" y="272">graph → address</text>
+<text x="505" y="294">Pyodide (python)</text>
+<text x="505" y="316">Addresses (local)</text>
+<line x1="490" y1="250" x2="432" y2="250" stroke="#4fc1c6" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="461" y="272" text-anchor="middle" font-size="12" fill="#4fc1c6">invoke</text>
+<text x="461" y="288" text-anchor="middle" font-size="12" fill="#4fc1c6">poll 3 s</text>
+
+<!-- internet -->
+<rect x="692" y="180" width="76" height="140" rx="8" fill="#1a2040" stroke="#888"/>
+<text x="730" y="214" text-anchor="middle" font-weight="700">quick</text>
+<text x="730" y="232" text-anchor="middle" font-weight="700">tunnels</text>
+<text x="730" y="258" text-anchor="middle" fill="#aab4dd" font-size="12">trycloud</text>
+<text x="730" y="274" text-anchor="middle" fill="#aab4dd" font-size="12">flare.com</text>
+<text x="730" y="298" text-anchor="middle" fill="#e8452c" font-size="12">new daily</text>
+<line x1="640" y1="230" x2="690" y2="230" stroke="#4fc1c6" stroke-width="2" marker-end="url(#a)"/>
+<text x="665" y="222" text-anchor="middle" font-size="11" fill="#4fc1c6">HTTPS</text>
+
+<!-- laptop -->
+<rect x="820" y="130" width="150" height="60" rx="8" fill="#3a3714" stroke="#f7e463"/>
+<text x="895" y="156" text-anchor="middle" font-weight="700">shop :8085</text>
+<text x="895" y="176" text-anchor="middle" fill="#aab4dd">docker, CORS</text>
+<rect x="820" y="230" width="150" height="60" rx="8" fill="#3a3714" stroke="#f7e463"/>
+<text x="895" y="256" text-anchor="middle" font-weight="700">kitchen :8086</text>
+<text x="895" y="276" text-anchor="middle" fill="#aab4dd">docker, CORS</text>
+<path d="M768 215 H790 V160 H818" fill="none" stroke="currentColor" marker-end="url(#a)"/>
+<path d="M768 260 H818" fill="none" stroke="currentColor" marker-end="url(#a)"/>
+<line x1="895" y1="230" x2="895" y2="192" stroke="currentColor" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="903" y="215" font-size="11" fill="#aab4dd">ticket</text>
+
+<rect x="820" y="350" width="150" height="60" rx="8" fill="#1a2658" stroke="#aab4dd"/>
+<text x="895" y="376" text-anchor="middle" font-weight="700">local page :39993</text>
+<text x="895" y="396" text-anchor="middle" fill="#aab4dd">serve.py, same UI</text>
+<rect x="820" y="450" width="150" height="60" rx="8" fill="#1a2658" stroke="#aab4dd"/>
+<text x="895" y="476" text-anchor="middle" font-weight="700">sessions/*.json</text>
+<text x="895" y="496" text-anchor="middle" fill="#aab4dd">edited by Claude Code</text>
+<line x1="895" y1="450" x2="895" y2="412" stroke="currentColor" marker-end="url(#a)"/>
+<text x="903" y="436" font-size="11" fill="#aab4dd">watched</text>
+<line x1="895" y1="350" x2="895" y2="292" stroke="currentColor" stroke-dasharray="3 3" marker-end="url(#a)"/>
+<text x="903" y="326" font-size="11" fill="#aab4dd">localhost</text>
+</g>
+</svg>
+</div>
+<figcaption>The checks always run in the developer's browser, never in Atlassian's cloud. Atlassian keeps the session, the results and the graph, and hosts the agent. Inside Jira, the panel can't call <code>localhost</code>, so it reaches the laptop through tunnels. The local page on :39993 can call localhost directly.</figcaption>
+</figure>
+</div>
+</header>
+
+<nav aria-label="Sections"><div class="scroll">
+<a href="#status">Status</a><a href="#where">Where it runs</a><a href="#run">A run, step by step</a><a href="#rovo">Rovo agent</a><a href="#kb">Confluence knowledge base</a><a href="#extend">How to add things</a><a href="#final">Final architecture</a><a href="#today">Today</a><a href="#launch">Launch commands</a>
+</div></nav>
+
+<section class="band alt" id="status"><div class="in">
+<h2>Works by hand; the newest features aren't deployed</h2>
+<p>The panel last built at 02:48. The source changed at 02:58, so the Confluence connections and the templates exist in code only.</p>
+<div class="cols">
+<div class="col" style="--c:var(--teal)"><h3>Tested by hand</h3><ul>
+<li>Local page on :39993: the "Order a dish" flow passes end to end against testclient</li>
+<li>The services answer browser calls from Atlassian origins (CORS)</li>
+<li>restgraph installed on todokaima, in Jira and Confluence (development)</li>
+<li>Panel in SHOP-1: keeps the session on the issue and runs the flow through the tunnels</li>
+</ul></div>
+<div class="col" style="--c:var(--red)"><h3>Built, never tested</h3><ul>
+<li>Publish to Confluence (rewritten for the v2 API after the 410)</li>
+<li>The Rovo agent and all 7 actions</li>
+<li>Files → Load a file… replacing the issue's session</li>
+</ul></div>
+<div class="col" style="--c:var(--yel)"><h3>In the source, not built or deployed</h3><ul>
+<li>Graph ⇧ Publish to / ⇩ Import from Confluence ("connections" page)</li>
+<li>Addresses → Append as an environment</li>
+<li>Ticket templates + the <code>issue-created</code> trigger</li>
+<li>New scope <code>search:confluence</code>, so deploy needs major-version approval</li>
+<li>6 knowledge-base actions for the agent (Confluence pages, Swagger routes) + backend egress</li>
+<li>testclient: Swagger summaries, response codes, example bodies (rebuild the containers)</li>
+</ul></div>
+</div>
+</div></section>
+
+<section class="band" id="where"><div class="in">
+<h2>Four places, one job each</h2>
+<div class="where">
+<div style="--c:#8fa0ff"><b>Atlassian cloud</b>Forge functions (Node 22) answer the panel and the agent. The session is a Jira issue property, <code>acceptance-session</code> (max 32 KB). Results, graphs, templates and page ids go in Forge storage. Rovo hosts the agent.</div>
+<div style="--c:var(--teal)"><b>Developer's browser</b>The panel is the feclient page inside an iframe, hosted on Atlassian's CDN. It draws the board, resolves <code>shop/orders</code> to an address, runs variations (Python through Pyodide), checks the assertions and saves the results back.</div>
+<div style="--c:#aab4dd"><b>Internet</b>Cloudflare quick tunnels give each local service a public https address. The manifest allows only <code>*.trycloudflare.com</code> and <code>cdn.jsdelivr.net</code>.</div>
+<div style="--c:var(--yel)"><b>Developer's laptop</b>The services under test (docker), the tunnels, and optionally the local page with a local agent editing <code>sessions/*.json</code>.</div>
+</div>
+
+<h3>What is kept where</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Data</th><th>Kept in</th><th>Written by</th></tr></thead>
+<tbody>
+<tr><td>The issue's checks (session)</td><td>Issue property <code>acceptance-session</code> = {text, mtime, by}</td><td>Panel, Rovo (save-session), trigger</td></tr>
+<tr><td>Last run's results</td><td>Storage <code>results:&lt;ISSUE&gt;</code></td><td>Panel after a run</td></tr>
+<tr><td>Knowledge graph</td><td><code>graph:&lt;PROJECT&gt;</code> → <code>graph:default</code> → built-in <code>default-graph.js</code></td><td>Panel, Import from Confluence</td></tr>
+<tr><td>Template for new tickets</td><td><code>template:&lt;PROJECT&gt;</code></td><td>Panel (Files)</td></tr>
+<tr><td>Confluence page ids, space</td><td><code>page:&lt;ISSUE&gt;</code>, <code>space:&lt;PROJECT&gt;</code>, <code>graphpage:&lt;PROJECT&gt;</code></td><td>Publish</td></tr>
+<tr><td>Tunnel addresses, secrets</td><td>Browser localStorage only (<code>fe:addresses</code>, <code>fe:secrets</code>)</td><td>Each developer</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band alt" id="run"><div class="in">
+<h2>A run never leaves the developer's browser</h2>
+<ol class="steps">
+<li><span>The PO writes the acceptance criteria in the story description, e.g. "an order of 0 is refused (400)".</span></li>
+<li><span>In Rovo, someone asks the agent to "write the acceptance checks for this issue". It reads the issue, the graph and the existing session, then calls <b>save-session</b>. <code>validate.js</code> checks that the apps and routes are in the graph, that the operators and links are valid, and that every <code>$(var)</code> has a value.</span></li>
+<li><span>The open panel polls <code>stat</code> every 3 s and sees the new mtime. It merges the change, and the new cards glow with an "agent" badge.</span></li>
+<li><span>The developer picks an environment (Local or Dev) and presses ▶ Run flow. Each card's url <code>shop/orders</code> becomes the typed tunnel address, or the graph's baseUrl or gateway + prefix.</span></li>
+<li><span>Each <code>run(quantity=0, expect=400)</code> line is one variation. The engine sends the request, checks the assertions such as <code>status == $(expect)</code>, extracts values like <code>processingId</code>, and follows the links to the next card.</span></li>
+<li><span>The results are written to <code>results:&lt;ISSUE&gt;</code>. The agent can now explain them (get-results), file a bug for a failure (file-bug), or publish everything to Confluence (publish-page).</span></li>
+</ol>
+</div></section>
+
+<section class="band" id="rovo"><div class="in">
+<h2>The Rovo agent writes and explains; it never runs checks</h2>
+<p>The agent runs inside Rovo, Atlassian's AI, in the chat side panel of Jira or Confluence. Atlassian hosts the language model. Our code is only the <b>prompt</b> (<code>forge/prompts/agent.txt</code>) and the <b>actions</b>, which are Forge functions it calls like tools. It can't reach anyone's laptop. That's deliberate: the developer runs the checks, and the agent works with the saved session and results.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Action</th><th>What it does</th><th>Typical prompt</th></tr></thead>
+<tbody>
+<tr><td><code>get-issue</code></td><td>Summary + description (the criteria) as text</td><td rowspan="1">"Write the acceptance checks for this issue"</td></tr>
+<tr><td><code>get-graph</code></td><td>Apps, routes, example payloads, environments, auth</td><td>Used before writing, so it never invents hosts</td></tr>
+<tr><td><code>get-session</code></td><td>The current checks, so it edits instead of replacing</td><td>"Add a check for an unknown product"</td></tr>
+<tr><td><code>save-session</code></td><td>Validates, keeps the board layout, saves as "Rovo agent"; the panel shows it live</td><td>"Which cases are the criteria missing?"</td></tr>
+<tr><td><code>get-results</code></td><td>Last run: failures in full (request, expected, actual)</td><td>"Explain the last run's results"</td></tr>
+<tr><td><code>file-bug</code></td><td>Bug (or Task) with request/expected/actual, label <code>acceptance-check</code>, linked "Relates"</td><td>"File a bug for the failing check"</td></tr>
+<tr><td><code>publish-page</code></td><td>Confluence page per issue + JSON attachments + remote link on the issue</td><td>"Publish the checks to Confluence"</td></tr>
+<tr><td><code>find-pages</code> <span class="tag new">new</span></td><td>Published connections pages + a Confluence text search</td><td>"Set up this project's connections from Confluence"</td></tr>
+<tr><td><code>read-page</code> <span class="tag new">new</span></td><td>A page as text: tables, code blocks; says if it holds a <code>graph.json</code></td><td>(used by the agent while setting up)</td></tr>
+<tr><td><code>use-connections</code> <span class="tag new">new</span></td><td>A published connections page becomes the project's graph, as it is</td><td>"Use the SHOP connections page"</td></tr>
+<tr><td><code>save-graph</code> <span class="tag new">new</span></td><td>The graph it built from free-form pages; validated, secrets removed, saved after you agree</td><td>"Yes, save it"</td></tr>
+<tr><td><code>get-routes</code> <span class="tag new">new</span></td><td>A service's routes for a method, read from Swagger if the graph has none</td><td>"Which routes does the shop have for a POST?"</td></tr>
+<tr><td><code>publish-connections</code> <span class="tag new">new</span></td><td>The graph to the "SHOP connections" page</td><td>"Share these connections"</td></tr>
+</tbody></table></div>
+<h3>Caveats</h3>
+<p>It needs Rovo on the site. Free developer sites may not include it, and a Forge demo site might. The <b>Best Agents</b> bonus ($1,500 × 6) needs exactly this <code>rovo:agent</code> + <code>action</code> setup, so getting it working counts twice.</p>
+<h3>What it could do next</h3>
+<ul>
+<li>Keep the checks in step when someone edits the criteria (a trigger on issue updated, then ask the agent).</li>
+<li>Write a graph from an OpenAPI document (the panel already imports OpenAPI).</li>
+<li>Expose the same actions as a <code>rovo:mcp</code> server, so Claude Code or other agents can write checks too (that's the MCP bonus).</li>
+</ul>
+</div></section>
+
+<section class="band alt" id="kb"><div class="in">
+<h2>Confluence is the team's key-value knowledge store; Jira holds the work</h2>
+<p>Everything a team writes once lives in Confluence pages: service addresses, OAuth2 clients, routes, and finished sessions. A Jira issue keeps only its own working copy. Our Forge backend calls Confluence's REST API with <code>requestConfluence</code>, as the signed-in user: the v2 <code>/wiki/api/v2/pages</code> for pages, and v1 for attachments, labels and CQL search. The app's scopes cover this, so nobody creates tokens or configures anything.</p>
+
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1000 430" role="img" aria-label="Confluence holds a connections page and a library of session pages; Jira issues import connections, open sessions from the library and share them back; the agent reads free-form docs and Swagger to build the connections.">
+<defs>
+<marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="ky" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f7e463"/></marker>
+</defs>
+<g font-family="Red Hat Text, sans-serif" font-size="13" fill="currentColor">
+<rect x="10" y="10" width="400" height="410" rx="14" fill="#0b1433" stroke="#4fc1c6" stroke-width="2"/>
+<text x="30" y="38" font-size="15" font-weight="700" fill="#4fc1c6">Confluence space SHOP</text>
+<rect x="30" y="58" width="360" height="62" rx="8" fill="#1a2658" stroke="#aab4dd"/>
+<text x="46" y="84" font-weight="700">Team docs (free-form)</text>
+<text x="46" y="104" fill="#aab4dd">"Shop services": URLs table, OAuth2 client, Swagger link</text>
+<rect x="30" y="140" width="360" height="62" rx="8" fill="#1a2658" stroke="#4fc1c6"/>
+<text x="46" y="166" font-weight="700">SHOP connections</text>
+<text x="46" y="186" fill="#aab4dd">tables + graph.json block · label acceptance-graph</text>
+<rect x="30" y="222" width="360" height="180" rx="8" fill="#3a3714" stroke="#f7e463" stroke-width="2"/>
+<text x="46" y="248" font-weight="700" fill="#f7e463">SHOP acceptance sessions (library)</text>
+<rect x="46" y="262" width="328" height="36" rx="6" fill="#1a2658"/>
+<text x="58" y="285">SHOP-1 Change an order · session.json</text>
+<rect x="46" y="306" width="328" height="36" rx="6" fill="#1a2658"/>
+<text x="58" y="329">Checkout flow · template</text>
+<rect x="46" y="350" width="328" height="36" rx="6" fill="#1a2658"/>
+<text x="58" y="373">Kitchen tickets regression</text>
+
+<rect x="600" y="58" width="180" height="62" rx="8" fill="#1a2658" stroke="#3b4fd8"/>
+<text x="690" y="85" text-anchor="middle" font-weight="700">Rovo agent</text>
+<text x="690" y="105" text-anchor="middle" fill="#aab4dd">reads docs + Swagger</text>
+<rect x="600" y="140" width="180" height="62" rx="8" fill="#1a2658" stroke="#8fa0ff"/>
+<text x="690" y="167" text-anchor="middle" font-weight="700">Project graph</text>
+<text x="690" y="187" text-anchor="middle" fill="#aab4dd">graph:SHOP</text>
+<rect x="600" y="240" width="180" height="150" rx="10" fill="#123a44" stroke="#4fc1c6" stroke-width="2"/>
+<text x="690" y="268" text-anchor="middle" font-weight="700">Jira issue SHOP-7</text>
+<text x="690" y="290" text-anchor="middle" fill="#aab4dd">panel + working copy</text>
+<text x="690" y="330" text-anchor="middle" fill="#f7e463">⇩ Open from Confluence</text>
+<text x="690" y="352" text-anchor="middle" fill="#f7e463">⇧ Share to Confluence</text>
+<rect x="830" y="140" width="150" height="62" rx="8" fill="#1a2658" stroke="#aab4dd"/>
+<text x="905" y="167" text-anchor="middle" font-weight="700">Swagger</text>
+<text x="905" y="187" text-anchor="middle" fill="#aab4dd">/v3/api-docs</text>
+
+<path d="M390 89 H598" fill="none" stroke="currentColor" marker-end="url(#k)"/>
+<text x="494" y="80" text-anchor="middle" font-size="12">read-page</text>
+<line x1="690" y1="120" x2="690" y2="138" stroke="currentColor" marker-end="url(#k)"/>
+<text x="700" y="133" font-size="12">save-graph</text>
+<path d="M830 171 H782" fill="none" stroke="currentColor" marker-end="url(#k)"/>
+<text x="806" y="162" text-anchor="middle" font-size="12">routes</text>
+<path d="M390 171 H598" fill="none" stroke="currentColor" marker-start="url(#k)" marker-end="url(#k)"/>
+<text x="494" y="162" text-anchor="middle" font-size="12">import / publish</text>
+<path d="M390 290 H598" fill="none" stroke="#f7e463" stroke-width="2" marker-end="url(#ky)"/>
+<text x="494" y="282" text-anchor="middle" font-size="12" fill="#f7e463">open a session</text>
+<path d="M598 345 H390" fill="none" stroke="#f7e463" stroke-width="2" marker-end="url(#ky)"/>
+<text x="494" y="337" text-anchor="middle" font-size="12" fill="#f7e463">share (create / update)</text>
+<line x1="690" y1="202" x2="690" y2="238" stroke="currentColor" marker-end="url(#k)"/>
+</g>
+</svg>
+</div>
+<figcaption>Yellow is the proposed session library. Anyone can open a session from Confluence in any issue, and share their issue's session back as a page. The connections page and the agent's graph building are built but not deployed.</figcaption>
+</figure>
+
+<h3>Chosen: Confluence as a key-value store</h3>
+<p>Each project has one page, <b>"SHOP knowledge store"</b>, holding one table. People edit it in Confluence like a spreadsheet. The panel and the agent read and write exact keys, so nothing is guessed. Shared sessions are child pages, and their rows point to them.</p>
+<div class="scroll"><table>
+<thead><tr><th>Key</th><th>Value</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td><code>env.dev.gateway</code></td><td><code>https://api.dev.example.com</code></td><td>dev API gateway</td></tr>
+<tr><td><code>auth.keycloak.dev.tokenUrl</code></td><td><code>https://sso.dev…/token</code></td><td>OAuth2, client credentials</td></tr>
+<tr><td><code>auth.keycloak.dev.clientId</code></td><td><code>acceptance</code></td><td>the secret stays in each browser</td></tr>
+<tr><td><code>app.shop.local.url</code></td><td><code>http://localhost:8085</code></td><td></td></tr>
+<tr><td><code>app.shop.dev.auth</code></td><td><code>keycloak</code></td><td></td></tr>
+<tr><td><code>app.shop.route.POST /orders</code></td><td><code>{"product":"Coffee","quantity":2}</code></td><td>place an order — from Swagger</td></tr>
+<tr><td><code>session.order-a-dish</code></td><td>SHOP session.order-a-dish</td><td>5 checks, shared from SHOP-1</td></tr>
+<tr><td><code>template.story</code></td><td><code>session.order-a-dish</code></td><td>new stories start with it</td></tr>
+</tbody></table></div>
+<p class="note">Sample rows. The page is the source, and Jira keeps a copy that is rebuilt whenever the page's version changes. Keys that look like secrets are refused.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Who</th><th>Reads</th><th>Writes</th></tr></thead>
+<tbody>
+<tr><td>Panel ☰</td><td>⟳ Reload from the store</td><td>+ Create the knowledge store · ⇧ Save the graph to the store</td></tr>
+<tr><td>Panel Files</td><td>⇩ Open from the knowledge store…</td><td>⇧ Share to the knowledge store…</td></tr>
+<tr><td>Agent</td><td><code>kv-list</code> (by prefix), <code>kv-get</code>, <code>find-pages</code> + <code>read-page</code> for free-form docs, <code>get-routes</code> (Swagger)</td><td><code>kv-set</code>, <code>share-session</code>, <code>open-session</code>; always after you agree</td></tr>
+<tr><td>People</td><td>The page in Confluence</td><td>Edit the table; Confluence keeps the history</td></tr>
+</tbody></table></div>
+<p class="note">Built 15:30, not deployed yet. The five demos are in <code>DEMO.md</code>. The options below are what we compared before choosing.</p>
+
+<h3>Setting up a project's connections: four ways</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Way</th><th>Who does what</th><th>Good for</th><th></th></tr></thead>
+<tbody>
+<tr><td>Built-in example</td><td>Nothing: the app ships with the testclient graph</td><td>Judges, the demo, a first look</td><td><span class="tag ok">built</span></td></tr>
+<tr><td>Import a connections page</td><td>One click: ☰ → Import from Confluence, or tell the agent "use the SHOP connections page"</td><td>Every project after the first one</td><td><span class="tag ok">built</span></td></tr>
+<tr><td>Agent reads your existing docs</td><td>"Set up this project's connections from Confluence". It finds and reads the pages, lists what it found and saves when you agree. Then it offers to publish a connections page</td><td>The first project of a team that already documents its services</td><td><span class="tag new">built, not deployed</span></td></tr>
+<tr><td>By hand in the panel</td><td>☰ → graph. Add apps, press routes from OpenAPI, then ⇧ Publish to Confluence</td><td>No docs yet; a developer at their laptop</td><td><span class="tag ok">built</span></td></tr>
+</tbody></table></div>
+
+<h3>Routes from Swagger: where it can be read</h3>
+<div class="cols">
+<div class="col" style="--c:var(--teal)"><h3>Panel button</h3><p>"routes from OpenAPI" on an app. The browser fetches <code>/v3/api-docs</code> through your address, so it works for services on your laptop too. The routes go into the graph, and the agent sees them.</p></div>
+<div class="col" style="--c:#8fa0ff"><h3>Agent, get-routes</h3><p>The backend runs in Atlassian's cloud, so it can read only public addresses: a tunnel, or a real dev gateway added to the manifest. It's used when the PO says "hit the shop with a POST".</p></div>
+</div>
+
+<h3>Proposed: the easiest setup, a first-run card</h3>
+<p>When the panel opens in a project with no graph, it shows three steps instead of an empty board. Each step can be skipped:</p>
+<ol class="steps">
+<li><span><b>Connections.</b> The panel lists connections pages it found by label. Pick one, or press "Ask the agent to build it from our docs", or "Use the example".</span></li>
+<li><span><b>Your address.</b> Only for local runs: one field for your gateway address (a fixed Tailscale or ngrok address means you type it once, ever). You can skip it if you use Dev or Demo.</span></li>
+<li><span><b>Start the checks.</b> Open a session from the Confluence library, or start from the project's template, or ask the agent to write them from the criteria.</span></li>
+</ol>
+<p class="note">About 1.5 h. It reuses what exists (graphPages, importGraph, the template), with the session library below as step 3.</p>
+
+<h3>Sharing sessions through Confluence: three choices</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Choice</th><th>How sharing works</th><th>Cost</th><th>Verdict</th></tr></thead>
+<tbody>
+<tr><td><b>A. Report only</b> (today)</td><td>"⇧ Confluence" writes a page per issue with the checks, the last run and the session as an attachment. To reuse it, someone downloads the file and uses Load a file in another issue</td><td>Done</td><td>Clunky: sharing means passing files around</td></tr>
+<tr><td><b>B. Session library</b></td><td>Every session page goes under one parent page, "SHOP acceptance sessions", labelled <code>acceptance-session</code>, with the session in a <code>session.json</code> code block (like <code>graph.json</code>). In any issue: Files → <b>⇩ Open from Confluence…</b> lists the library; <b>⇧ Share</b> creates or updates its page. The agent gets <code>find-sessions</code> and <code>use-session</code> ("start SHOP-7 from the checkout session"). A page labelled <code>template</code> replaces the stored template, so templates live in Confluence too</td><td>About 2 h: reuses publish, the code-block reader and the CQL search</td><td><span class="tag new">recommended</span></td></tr>
+<tr><td><b>C. Confluence is the source</b></td><td>The panel reads and writes the page itself; the issue keeps only a pointer. Edits made in Confluence show up live, versions come from Confluence history, and there's no 32 KB limit</td><td>Most work: a page read per poll, edit conflicts, slower</td><td>Later</td></tr>
+</tbody></table></div>
+<p><b>With B, if a page changes:</b> the issue remembers which page and version it opened. When the page is newer, for example someone fixed a check in Confluence, the panel offers "The Confluence page is newer: update this issue?". Nothing is overwritten silently.</p>
+</div></section>
+
+<section class="band" id="extend"><div class="in">
+<h2>How to add things</h2>
+<p>All panel code lives in <code>feclient/</code>. <code>forge/</code> holds a <b>built copy</b> of it, so every panel change ends with <code>npm run build &amp;&amp; forge deploy</code> and Ctrl+Shift+R on the issue.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>I want to…</th><th>Change</th><th>Then</th></tr></thead>
+<tbody>
+<tr><td>Add a service or route</td><td><code>sessions/graph.json</code>: <code>apps[]</code> with id, prefix, <code>env.local.baseUrl</code>, routes with example bodies. Or edit it in the panel (☰ → graph)</td><td>Saving in the panel needs no deploy. For the built-in default: build + deploy</td></tr>
+<tr><td>Add an environment (staging, dev)</td><td><code>environments.&lt;name&gt;.gateway</code> in the graph, plus auth if needed; add its domain to <code>external.fetch.client</code> in <code>manifest.yml</code></td><td>Manifest change: deploy with <code>--approve MAJOR_VERSION_RULE</code> + install upgrade</td></tr>
+<tr><td>Give the agent a new tool</td><td><code>manifest.yml</code>: an <code>action</code> (key) + a <code>function</code> (<code>&lt;key&gt;-fn</code>, keys must differ), add it to the agent's <code>actions</code>; export the handler in <code>src/index.js</code>; tell the agent when to use it in <code>prompts/agent.txt</code></td><td>Build + deploy</td></tr>
+<tr><td>Change how the agent behaves</td><td><code>forge/prompts/agent.txt</code> only</td><td>Deploy</td></tr>
+<tr><td>A new assertion operator</td><td><code>ASSERT_OPS</code> and its check in <code>feclient/js/engine.js</code>, and the same list in <code>forge/src/validate.js</code></td><td>Build + deploy</td></tr>
+<tr><td>A button or view in the panel</td><td><code>feclient/js/app.js</code> (and <code>cards.js</code>, <code>style.css</code>); backend calls go through <code>files.js</code> → <code>invoke()</code> → <code>resolver.define</code> in <code>src/index.js</code></td><td>Test on :39993 first, then build + deploy</td></tr>
+<tr><td>React to Jira events</td><td><code>trigger</code> in the manifest (e.g. <code>avi:jira:updated:issue</code>) + handler</td><td>Deploy</td></tr>
+<tr><td>Use a new Jira/Confluence API</td><td>The scope in <code>permissions.scopes</code></td><td><code>--approve MAJOR_VERSION_RULE</code>, then <code>forge install --upgrade</code> for Jira and Confluence</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band alt" id="final"><div class="in">
+<h2>Final architecture: judges can press Run with nothing installed</h2>
+<p>The rules say the app must install from a link in a <b>judge's</b> site and work as shown in the video, with no local setup assumed. Judging runs Jan 5 – Feb 3, 2027. So the target adds a built-in demo API, one fixed address for a developer's own services, and a production install link. Yellow marks what's new.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 1000 470" role="img" aria-label="Final architecture: a Demo API inside the Forge app lets the panel run checks with no setup; a developer's own services sit behind one fixed gateway address instead of a tunnel per service; the app is deployed to production with an install link.">
+<defs>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f7e463"/></marker>
+</defs>
+<g font-family="Red Hat Text, sans-serif" font-size="13" fill="currentColor">
+<rect x="10" y="10" width="440" height="450" rx="14" fill="#0b1433" stroke="#3b4fd8" stroke-width="2"/>
+<text x="30" y="38" font-size="15" font-weight="700" fill="#8fa0ff">Atlassian cloud: any site, production</text>
+<rect x="470" y="10" width="190" height="450" rx="14" fill="#0b1433" stroke="#4fc1c6" stroke-width="2"/>
+<text x="490" y="38" font-size="15" font-weight="700" fill="#4fc1c6">Browser</text>
+<rect x="680" y="10" width="310" height="450" rx="14" fill="#0b1433" stroke="#f7e463" stroke-width="2"/>
+<text x="700" y="38" font-size="15" font-weight="700" fill="#f7e463">Developer's laptop (optional)</text>
+
+<rect x="30" y="60" width="170" height="56" rx="8" fill="#1a2658" stroke="#3b4fd8"/>
+<text x="115" y="93" text-anchor="middle" font-weight="700">Rovo agent</text>
+<rect x="30" y="140" width="170" height="56" rx="8" fill="#1a2658" stroke="#3b4fd8"/>
+<text x="115" y="173" text-anchor="middle" font-weight="700">Jira issue + storage</text>
+<rect x="30" y="220" width="170" height="56" rx="8" fill="#1a2658" stroke="#3b4fd8"/>
+<text x="115" y="253" text-anchor="middle" font-weight="700">Confluence</text>
+<rect x="30" y="330" width="170" height="110" rx="8" fill="#3a3714" stroke="#f7e463" stroke-width="2"/>
+<text x="115" y="358" text-anchor="middle" font-weight="700" fill="#f7e463">Demo API</text>
+<text x="115" y="378" text-anchor="middle" fill="#e8ecff">web trigger in our app</text>
+<text x="115" y="398" text-anchor="middle" fill="#aab4dd">menu, orders, tickets</text>
+<text x="115" y="418" text-anchor="middle" fill="#aab4dd">in Forge storage</text>
+
+<rect x="250" y="60" width="180" height="230" rx="10" fill="#1a2658" stroke="#8fa0ff" stroke-width="2"/>
+<text x="340" y="90" text-anchor="middle" font-weight="700" font-size="14">Forge functions</text>
+<text x="340" y="120" text-anchor="middle" fill="#aab4dd">resolver, 7 actions,</text>
+<text x="340" y="138" text-anchor="middle" fill="#aab4dd">trigger, validate</text>
+<text x="340" y="178" text-anchor="middle" fill="#f7e463">+ demo URL for</text>
+<text x="340" y="196" text-anchor="middle" fill="#f7e463">this install</text>
+<line x1="200" y1="88" x2="248" y2="88" stroke="currentColor" marker-end="url(#b)"/>
+<line x1="250" y1="168" x2="202" y2="168" stroke="currentColor" marker-start="url(#b)" marker-end="url(#b)"/>
+<line x1="250" y1="248" x2="202" y2="248" stroke="currentColor" marker-end="url(#b)"/>
+
+<rect x="250" y="330" width="180" height="110" rx="8" fill="#3a3714" stroke="#f7e463" stroke-width="2"/>
+<text x="340" y="360" text-anchor="middle" font-weight="700" fill="#f7e463">Install link</text>
+<text x="340" y="382" text-anchor="middle">forge deploy</text>
+<text x="340" y="400" text-anchor="middle">-e production</text>
+<text x="340" y="422" text-anchor="middle" fill="#aab4dd">sharing on</text>
+
+<rect x="490" y="90" width="150" height="220" rx="10" fill="#123a44" stroke="#4fc1c6" stroke-width="2"/>
+<text x="565" y="120" text-anchor="middle" font-weight="700" font-size="14">Panel</text>
+<text x="565" y="150" text-anchor="middle" fill="#aab4dd">environments:</text>
+<text x="565" y="176" text-anchor="middle" fill="#f7e463" font-weight="700">Demo</text>
+<text x="565" y="198" text-anchor="middle">Local (gateway)</text>
+<text x="565" y="220" text-anchor="middle">Dev (gateway)</text>
+<line x1="490" y1="175" x2="432" y2="175" stroke="#4fc1c6" stroke-width="2" marker-start="url(#b)" marker-end="url(#b)"/>
+<path d="M560 310 V385 H202" fill="none" stroke="#f7e463" stroke-width="2" marker-end="url(#y)"/>
+<text x="470" y="378" font-size="12" fill="#f7e463" text-anchor="end">HTTPS + CORS, no setup</text>
+
+<rect x="700" y="90" width="120" height="90" rx="8" fill="#3a3714" stroke="#f7e463" stroke-width="2"/>
+<text x="760" y="118" text-anchor="middle" font-weight="700" fill="#f7e463">one fixed</text>
+<text x="760" y="136" text-anchor="middle" font-weight="700" fill="#f7e463">address</text>
+<text x="760" y="160" text-anchor="middle" fill="#aab4dd" font-size="12">Tailscale/ngrok</text>
+<line x1="640" y1="135" x2="698" y2="135" stroke="#4fc1c6" stroke-width="2" marker-end="url(#b)"/>
+<rect x="700" y="220" width="120" height="90" rx="8" fill="#3a3714" stroke="#f7e463" stroke-width="2"/>
+<text x="760" y="248" text-anchor="middle" font-weight="700" fill="#f7e463">gateway</text>
+<text x="760" y="268" text-anchor="middle">serve.py proxy</text>
+<text x="760" y="288" text-anchor="middle" fill="#aab4dd" font-size="12">/shop /kitchen</text>
+<line x1="760" y1="180" x2="760" y2="218" stroke="currentColor" marker-end="url(#b)"/>
+<rect x="850" y="200" width="120" height="50" rx="8" fill="#1a2658" stroke="#aab4dd"/>
+<text x="910" y="230" text-anchor="middle" font-weight="700">shop :8085</text>
+<rect x="850" y="280" width="120" height="50" rx="8" fill="#1a2658" stroke="#aab4dd"/>
+<text x="910" y="310" text-anchor="middle" font-weight="700">kitchen :8086</text>
+<line x1="820" y1="250" x2="848" y2="228" stroke="currentColor" marker-end="url(#b)"/>
+<line x1="820" y1="285" x2="848" y2="300" stroke="currentColor" marker-end="url(#b)"/>
+<text x="840" y="400" text-anchor="middle" fill="#aab4dd">set the address once;</text>
+<text x="840" y="420" text-anchor="middle" fill="#aab4dd">a new service = a new prefix</text>
+</g>
+</svg>
+</div>
+<figcaption>What changes compared with today. A judge picks <b>Demo</b> and the flow runs against an API that ships inside the app itself. A developer's own services sit behind one address that never changes and one local gateway, instead of a new tunnel per service per day. The agent, storage and Confluence parts stay the same.</figcaption>
+</figure>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Change</th><th>Why</th><th>Cost</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Demo API as a Forge web trigger + a "Demo" environment in the default graph</td><td>Judges and new users get a working run with zero setup</td><td>~2 h; first check that the panel may fetch the web trigger URL</td><td><span class="tag new">proposed</span></td></tr>
+<tr><td>Production deploy + install link</td><td>Required by the rules</td><td>~30 min</td><td><span class="tag todo">required</span></td></tr>
+<tr><td>serve.py as a gateway (prefix → port, adds CORS)</td><td>One tunnel for all services; new services need no CorsConfig</td><td>~1 h</td><td><span class="tag new">proposed</span></td></tr>
+<tr><td>A fixed address (Tailscale Funnel or ngrok static domain)</td><td>No pasting every day</td><td>~15 min + an account; adds <code>*.ts.net</code> or the ngrok domain to the manifest</td><td><span class="tag new">optional</span></td></tr>
+<tr><td>Rovo agent tested</td><td>Best Agents bonus; core of the demo</td><td>~30 min, or a demo site if Rovo is missing</td><td><span class="tag todo">required</span></td></tr>
+</tbody></table></div>
+<h3>Later (for "what's next" in the write-up)</h3>
+<ul>
+<li>Run checks on dev from the backend, so a PO gets results without any local setup (JS variations only, since Forge has no Pyodide).</li>
+<li>A Confluence macro showing live check status, and release reports across stories.</li>
+<li>Regression suites per endpoint, built from the checks across stories.</li>
+<li>A <code>rovo:mcp</code> server so outside agents can write checks too.</li>
+<li>Redesign how assertions are written.</li>
+</ul>
+</div></section>
+
+<section class="band" id="today"><div class="in">
+<h2>Today: submit by 22:00 Athens time</h2>
+<p class="note">That's 12:00 PT. Suggested order; the times are estimates.</p>
+<div class="time">
+<div><span>13:00–14:00</span><span style="--c:var(--red)">Build + deploy (major approve, upgrade Jira and Confluence). Test Rovo and Confluence publish.</span></div>
+<div><span>14:00–16:00</span><span style="--c:var(--yel)">Demo API web trigger + Demo environment</span></div>
+<div><span>16:00–17:00</span><span style="--c:var(--red)">Production deploy, install link, test in a fresh site</span></div>
+<div><span>17:00–19:00</span><span style="--c:var(--teal)">Software space + story with AC1–AC5; record the video (under 5 min)</span></div>
+<div><span>19:00–21:00</span><span style="--c:var(--teal)">Devpost: description, testing instructions, category (Software Teams) + Best Agents write-up</span></div>
+<div><span>21:00–22:00</span><span style="--c:var(--blue)">Buffer. Submit.</span></div>
+</div>
+</div></section>
+
+<section class="band alt" id="launch"><div class="in">
+<h2>Launch commands</h2>
+<button class="copy" id="cp" type="button">Copy</button>
+<pre id="cmds"># 1. Test services
+cd ~/Desktop/debugEditor-link/link/testlink/testclient &amp;&amp; docker compose up -d
+curl -s localhost:8086/menu | head -c 120; echo
+
+# 2. Tunnels: one terminal each; copy each https://….trycloudflare.com
+~/bin/cloudflared tunnel --url http://localhost:8085      # shop
+~/bin/cloudflared tunnel --url http://localhost:8086      # kitchen
+
+# 3. Optional local page: http://localhost:39993
+cd ~/Desktop/atlassianhackathon/feclient &amp;&amp; ./serve.sh
+
+# 4. Build + deploy (needed now: stale build, new scope)
+cd ~/Desktop/atlassianhackathon/forge
+npm run build
+forge deploy -e development --approve MAJOR_VERSION_RULE
+forge install --upgrade --product jira --site todokaima.atlassian.net
+forge install --upgrade --product confluence --site todokaima.atlassian.net
+forge install list
+
+# Then in Jira: SHOP-1 → Acceptance checks → ☰ Addresses → paste both (Tab after each) → ▶ Run flow</pre>
+</div></section>
+
+<script>
+{
+const b=document.getElementById('cp');
+b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById('cmds').textContent);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',2000)});
+}
+</script>
+</body>
+</html>

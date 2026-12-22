@@ -1,0 +1,20 @@
+{
+  "name": "acceptance-forge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Acceptance checks for Jira: the feclient panel on the issue, and a Rovo agent that writes, explains and files them",
+  "scripts": {
+    "build": "sh scripts/build-panel.sh",
+    "deploy": "npm run build && forge deploy",
+    "test-kv": "esbuild scripts/test-kv.mjs --bundle --platform=node --format=esm --outfile=node_modules/.cache/test-kv.mjs --log-level=warning && node node_modules/.cache/test-kv.mjs"
+  },
+  "dependencies": {
+    "@forge/api": "latest",
+    "@forge/kvs": "latest",
+    "@forge/resolver": "latest"
+  },
+  "devDependencies": {
+    "@forge/bridge": "latest",
+    "esbuild": "latest"
+  }
+}

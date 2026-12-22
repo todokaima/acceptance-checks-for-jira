@@ -1,0 +1,416 @@
+# The acceptance app: an issue panel that runs the issue's acceptance checks against local or dev (feclient, in the
+# developer's browser), and a Rovo agent that writes those checks from the acceptance criteria, explains the results
+# and files bugs. `forge register` replaces app.id.
+app:
+  id: ari:cloud:ecosystem::app/bae918eb-5695-4fcc-a0e1-8272f404effa
+  runtime:
+    name: nodejs22.x
+
+modules:
+  jira:issuePanel:
+    - key: acceptance-panel
+      resource: panel
+      resolver:
+        function: panel-resolver
+      title: Acceptance checks
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  rovo:agent:
+    - key: acceptance-agent
+      name: Acceptance agent
+      description: Turns a story's acceptance criteria into runnable API checks,
+        explains the results of a run and files bugs for failures.
+      prompt: resource:prompts;agent.txt
+      conversationStarters:
+        - Write the acceptance checks for this issue
+        - Which cases are the acceptance criteria missing?
+        - Explain the last run's results
+        - File a bug for the failing check
+        - Publish the checks to Confluence
+        - Set up this project's knowledge store from our Confluence docs
+        - Which shared sessions are in the knowledge store?
+        - Which routes does the shop have for a POST?
+      actions:
+        - get-issue
+        - get-graph
+        - get-session
+        - save-session
+        - get-results
+        - file-bug
+        - publish-page
+        - find-pages
+        - read-page
+        - get-routes
+        - kv-list
+        - kv-get
+        - kv-set
+        - share-session
+        - open-session
+
+  action:
+    - key: get-issue
+      name: Get the issue
+      function: get-issue-fn
+      actionVerb: GET
+      description: >
+        Returns the issue's summary, description (with its acceptance criteria), type and status. Call it first, to
+        read the acceptance criteria the checks are written from.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, e.g. SHOP-1
+    - key: get-graph
+      name: Get the knowledge graph
+      function: get-graph-fn
+      actionVerb: GET
+      description: >
+        Returns the project's knowledge graph: its apps, their routes (method,
+        path, example payload), environments and auth. Call it before writing or
+        changing checks: cards may only use apps and routes from it.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, e.g. REG-12
+    - key: get-session
+      name: Get the acceptance session
+      function: get-session-fn
+      actionVerb: GET
+      description: >
+        Returns the issue's current acceptance session (JSON), or says there is
+        none yet. Call it before changing an existing session, so you edit it
+        instead of replacing it.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, e.g. REG-12
+    - key: save-session
+      name: Save the acceptance session
+      function: save-session-fn
+      actionVerb: UPDATE
+      description: >
+        Saves the acceptance session (the whole session as JSON) on the issue,
+        where the developer runs it from the Acceptance checks panel. It is
+        checked first: if it is refused, fix what the answer says and save
+        again.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, e.g. REG-12
+        session:
+          title: Session JSON
+          type: string
+          required: true
+          description: The whole session as JSON text, in the format of your instructions
+    - key: get-results
+      name: Get the last run's results
+      function: get-results-fn
+      actionVerb: GET
+      description: >
+        Returns the results of the last run of the issue's acceptance checks:
+        per check, environment and variation, the request, the status, each
+        assertion's expected and actual value, and the start of the response.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, e.g. REG-12
+    - key: file-bug
+      name: File a bug for a failing check
+      function: file-bug-fn
+      actionVerb: CREATE
+      description: >
+        Creates a bug in the issue's project for one failing check, with the
+        request, the expected and the actual response from the last run, and
+        links it to the issue. Only after the user agrees to file it.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The story's Jira issue key, e.g. REG-12
+        cardId:
+          title: Check id
+          type: string
+          required: true
+          description: The id of the failing check (card) in the session
+        summary:
+          title: Bug summary
+          type: string
+          required: true
+          description: One line, e.g. "POST registration/parties accepts an invalid
+            country code"
+        analysis:
+          title: Analysis
+          type: string
+          required: false
+          description: What goes wrong and why you think so, in plain words
+
+    - key: publish-page
+      name: Publish the checks to Confluence
+      function: publish-page-fn
+      actionVerb: CREATE
+      description: >
+        Publishes the issue's acceptance checks and last run to a Confluence page (one per issue, created or updated),
+        attaches the session and the results as JSON files, and links the issue to the page. Returns the page's link.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, e.g. SHOP-1
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: The space to publish in; leave it out for the project's usual one
+
+    - key: find-pages
+      name: Find Confluence pages
+      function: find-pages-fn
+      actionVerb: GET
+      description: >
+        Searches Confluence for pages about the project's services: addresses per environment, OAuth2 clients,
+        gateways, Swagger links. Use it to fill the knowledge store from the team's docs.
+      inputs:
+        query:
+          title: Search text
+          type: string
+          required: false
+          description: Words to search for, e.g. the service's name, "oauth client", "endpoints"
+    - key: read-page
+      name: Read a Confluence page
+      function: read-page-fn
+      actionVerb: GET
+      description: >
+        Returns a Confluence page's text (tables and code blocks included), to read the configuration it holds.
+      inputs:
+        pageId:
+          title: Page id
+          type: string
+          required: true
+          description: The page's id, from find-pages
+    - key: get-routes
+      name: List an app's routes
+      function: get-routes-fn
+      actionVerb: GET
+      description: >
+        Lists an app's routes (method, path, name, example body, answers), read from its OpenAPI (Swagger) when the
+        graph has none yet, and keeps them in the graph. Call it when the user names a service and a method, to let
+        them pick the route.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, e.g. SHOP-1
+        app:
+          title: App
+          type: string
+          required: true
+          description: The app's id, alias or name, e.g. shop
+        method:
+          title: Method
+          type: string
+          required: false
+          description: Only this method, e.g. POST
+        openapiUrl:
+          title: OpenAPI address
+          type: string
+          required: false
+          description: A public https address of the service or of its OpenAPI document, if the user gives one
+
+    - key: kv-list
+      name: List the knowledge store
+      function: kv-list-fn
+      actionVerb: GET
+      description: >
+        Lists the keys of the project's knowledge store (a Confluence page of Key | Value | Note): service addresses,
+        routes, OAuth2 clients, gateways, shared sessions (session.<name>) and templates.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Any issue of the project, e.g. SHOP-1
+        prefix:
+          title: Key prefix
+          type: string
+          required: false
+          description: Only keys starting with it, e.g. app.shop. or session.
+    - key: kv-get
+      name: Get a key of the knowledge store
+      function: kv-get-fn
+      actionVerb: GET
+      description: >
+        Returns one key's value. For a session.<name> key, the whole shared session (JSON).
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Any issue of the project, e.g. SHOP-1
+        storeKey:
+          title: Key
+          type: string
+          required: true
+          description: The key, e.g. app.shop.local.url or session.checkout-flow
+    - key: kv-set
+      name: Set keys of the knowledge store
+      function: kv-set-fn
+      actionVerb: UPDATE
+      description: >
+        Sets (or removes) keys in the project's knowledge store, creating the page if there is none; the project's
+        knowledge graph is rebuilt from it. Never secrets. Only after the user agrees.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Any issue of the project, e.g. SHOP-1
+        storeKey:
+          title: Key
+          type: string
+          required: false
+          description: One key to set, e.g. app.shop.dev.url
+        value:
+          title: Value
+          type: string
+          required: false
+          description: Its value
+        note:
+          title: Note
+          type: string
+          required: false
+          description: A short note shown next to it, e.g. where it came from
+        remove:
+          title: Remove
+          type: string
+          required: false
+          description: "true to remove the key"
+        entries:
+          title: Several keys
+          type: string
+          required: false
+          description: Several at once, as JSON, e.g. [{"key":"app.shop.dev.url","value":"https://…","note":"from Shop services"}]
+    - key: share-session
+      name: Share the session to the knowledge store
+      function: share-session-fn
+      actionVerb: CREATE
+      description: >
+        Shares the issue's checks as a page of the knowledge store (session.<name>), for other issues to open.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The issue whose checks are shared, e.g. SHOP-1
+        name:
+          title: Name
+          type: string
+          required: false
+          description: A short name, e.g. checkout flow; leave it out for the session's own name
+    - key: open-session
+      name: Open a shared session on an issue
+      function: open-session-fn
+      actionVerb: UPDATE
+      description: >
+        Replaces the issue's checks with a shared session of the knowledge store. Only after the user agrees.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The issue to set up, e.g. SHOP-7
+        storeKey:
+          title: Session key
+          type: string
+          required: true
+          description: The shared session's key, e.g. session.checkout-flow
+
+  # New tickets in a project with a template session (saved from the panel: Files → Use as the template) get it at once
+  trigger:
+    - key: issue-created
+      function: on-issue-created-fn
+      events:
+        - avi:jira:created:issue
+
+  function:
+    - key: panel-resolver
+      handler: index.panelResolver
+    - key: get-issue-fn
+      handler: index.getIssue
+    - key: get-graph-fn
+      handler: index.getGraph
+    - key: get-session-fn
+      handler: index.getSession
+    - key: save-session-fn
+      handler: index.saveSession
+    - key: get-results-fn
+      handler: index.getResults
+    - key: file-bug-fn
+      handler: index.fileBug
+    - key: publish-page-fn
+      handler: index.publishPage
+    - key: on-issue-created-fn
+      handler: index.onIssueCreated
+    - key: find-pages-fn
+      handler: index.findPages
+    - key: read-page-fn
+      handler: index.readPage
+    - key: get-routes-fn
+      handler: index.getRoutes
+    - key: kv-list-fn
+      handler: index.kvList
+    - key: kv-get-fn
+      handler: index.kvGet
+    - key: kv-set-fn
+      handler: index.kvSet
+    - key: share-session-fn
+      handler: index.shareSessionAction
+    - key: open-session-fn
+      handler: index.openSessionAction
+
+resources:
+  - key: panel
+    path: static/panel
+  - key: prompts
+    path: prompts
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+    - read:confluence-content.all
+    - write:confluence-content
+    - write:confluence-file
+    - read:confluence-space.summary
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence
+    - search:confluence
+  content:
+    styles:
+      - unsafe-inline
+  external:
+    # The panel calls the services from the developer's browser. Forge doesn't allow localhost here: a developer's
+    # local services go through a tunnel (cloudflared tunnel --url http://localhost:8085), whose address they type in
+    # the panel (Addresses). Add the dev environment's gateway. cdn.jsdelivr.net: Pyodide, for python variations
+    fetch:
+      client:
+        - https://*.trycloudflare.com
+        - https://cdn.jsdelivr.net
+      # get-routes reads a service's OpenAPI (Swagger) from Atlassian's cloud: only public addresses, e.g. a tunnel
+      backend:
+        - https://*.trycloudflare.com
+    scripts:
+      - https://cdn.jsdelivr.net

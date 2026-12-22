@@ -1,0 +1,94 @@
+<!doctype html>
+<html spellcheck="false">
+<head>
+    <meta charset="utf-8">
+    <title>Acceptance flows</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="extra.css">
+</head>
+<body>
+    <div class="guide guide-x"></div>
+    <div class="guide guide-y"></div>
+    <div class="top">
+        <h1>Acceptance</h1>
+        <span class="live off" title=""></span>
+        <input class="session-name" placeholder="session name" title="The session's name (in its file)">
+        <span class="session-file muted" title="The session's file"></span>
+        <label class="env-pick" title="The environment the cards go to unless they tick their own"><span>env</span><select class="env-select"></select></label>
+        <button type="button" class="spawn http" data-add="http" title="Add an HTTP card">&#8644; HTTP</button>
+        <button type="button" class="spawn run-flow" title="Run the whole flow: every card no link leads to, then down the links">&#9654; Run flow</button>
+        <button type="button" class="spawn run-stop" hidden title="Stop the run after the request going on">&#9632; Stop</button>
+        <button type="button" class="spawn graph-btn" title="The knowledge graph: the apps, where they are, who calls whom">&#9672; Graph</button>
+        <button type="button" class="spawn publish-btn" hidden title="Publish this issue's checks and last results to a Confluence page, with the session and results attached as files">&#8679; Confluence</button>
+        <button type="button" class="folder-reconnect" hidden title="The browser asks again after a reload before the page can use the folder you picked">Reconnect folder</button>
+    </div>
+    <main id="viewport">
+        <div id="board">
+            <svg id="wires-back" class="wire-layer"></svg>
+            <svg id="wires-pulse" class="wire-layer"></svg>
+            <div id="wire-labels"></div>
+            <div id="blocks"></div>
+            <svg id="wires" class="wire-layer"></svg>
+        </div>
+    </main>
+    <datalist id="routes"></datalist>
+    <datalist id="assert-paths"></datalist>
+    <div class="zoom">
+        <button type="button" data-zoom="out" title="Zoom out (Ctrl + wheel)">&minus;</button>
+        <button type="button" data-zoom="reset" class="level" title="Back to 100%">100%</button>
+        <button type="button" data-zoom="in" title="Zoom in (Ctrl + wheel)">+</button>
+        <button type="button" data-zoom="fit" title="Zoom to show every card">Fit</button>
+    </div>
+    <button type="button" class="aside-toggle" title="Show / hide the side panel">&#9776;</button>
+
+    <div class="pins left">
+        <button type="button" class="pin sessions" data-action="sessions" title="Files: the folder of sessions, open one, new, save as, load, download">
+            <span class="icon">&#9707;</span><span class="label">Files</span>
+        </button>
+        <button type="button" class="pin vars" data-action="variables" title="Variables: the session's inputs and what the runs passed on">
+            <span class="icon">{x}</span><span class="label">Variables</span>
+        </button>
+    </div>
+    <div class="session-menu" hidden>
+        <div class="menu-title">Folder</div>
+        <div class="folder-name"></div>
+        <button type="button" class="menu-item" data-action="served" title="The folder serve.py shares (../sessions, or --folder)"><span class="name">&#9707;&nbsp; The served folder</span></button>
+        <button type="button" class="menu-item" data-action="pick" title="Any folder on this machine (Chrome, Edge, Opera): the page reads, watches and saves its files itself"><span class="name">&#128193;&nbsp; Open a folder&hellip;</span></button>
+        <div class="menu-title">Session</div>
+        <button type="button" class="menu-item" data-action="new"><span class="name">&#43;&nbsp; New session&hellip;</span></button>
+        <button type="button" class="menu-item" data-action="save-as"><span class="name">&#10697;&nbsp; Save as&hellip;</span></button>
+        <button type="button" class="menu-item" data-action="load-file" title="A session file from elsewhere: copied into the folder, then opened"><span class="name">&#8613;&nbsp; Load a file into the folder&hellip;</span></button>
+        <button type="button" class="menu-item jira-only" data-action="template-save" title="New tickets in this project (stories, tasks, bugs...) start with these checks; an issue opened without checks starts from them too"><span class="name">&#9733;&nbsp; Use as the template for new tickets</span></button>
+        <button type="button" class="menu-item jira-only" data-action="template-clear"><span class="name">&#9734;&nbsp; Stop using a template</span></button>
+        <button type="button" class="menu-item jira-only" data-action="store-share" title="These checks as a page of the project's knowledge store in Confluence, for any issue to open"><span class="name">&#8679;&nbsp; Share to the knowledge store&hellip;</span></button>
+        <button type="button" class="menu-item jira-only" data-action="store-open" title="Replace this issue's checks with a session shared in the knowledge store"><span class="name">&#8681;&nbsp; Open from the knowledge store&hellip;</span></button>
+        <button type="button" class="menu-item" data-action="download"><span class="name">&#8615;&nbsp; Download</span></button>
+        <input type="file" id="session-file" accept=".json,application/json" hidden>
+        <div class="menu-title">Sessions in the folder</div>
+        <div class="session-list"></div>
+    </div>
+
+    <aside>
+        <details id="project" open></details>
+        <details id="addresses"></details>
+        <details id="auth" hidden></details>
+        <details id="activity" open>
+            <summary>Activity <span class="count muted"></span></summary>
+            <div class="feed"></div>
+        </details>
+    </aside>
+
+    <dialog class="jwt-dialog graph-dialog">
+        <header><span class="title">Knowledge graph</span><button type="button" class="close" title="Close (Esc)">&times;</button></header>
+        <div class="body"></div>
+    </dialog>
+    <dialog class="jwt-dialog vars-dialog">
+        <header><span class="title">Variables</span><button type="button" class="close" title="Close (Esc)">&times;</button></header>
+        <div class="body"></div>
+    </dialog>
+
+    <dialog class="jwt-dialog ask-dialog"></dialog>
+
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>

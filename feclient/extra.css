@@ -1,0 +1,181 @@
+/* The acceptance flows' own look, over style.css (the server page's stylesheet, unchanged) */
+.muted { color: var(--muted); font-weight: 400; }
+.top { flex-wrap: wrap; max-width: calc(100vw - var(--aside-w) - 40px); }
+body.aside-closed .top { max-width: calc(100vw - 80px); }
+.session-name { width: 200px; padding: 4px 8px; border-radius: 6px; font: 600 13px system-ui, sans-serif; color: var(--yellow); background: transparent; border-color: transparent; }
+.session-name:hover, .session-name:focus { border-color: var(--border); background: var(--editor); }
+.session-file { font: 11px ui-monospace, monospace; }
+.env-pick { margin: 0; gap: 6px; }
+.env-pick span { width: auto; font-size: 12px; }
+.env-pick select { padding: 3px 26px 3px 8px; border-radius: 6px; font-size: 12px; }
+.spawn.run-flow { --c: var(--green); }
+.spawn.run-stop { --c: var(--red); }
+.spawn.graph-btn { --c: var(--teal); }
+.folder-reconnect { --c: var(--yellow); padding: 4px 12px; }
+.pin.vars { --c: var(--yellow); }
+.pin.vars .icon { font: 600 11px ui-monospace, monospace; width: 16px; }
+.aside-toggle { position: fixed; top: 12px; right: 16px; z-index: 31; --c: var(--muted); padding: 3px 10px; }
+aside { padding-top: 52px; }
+
+/* live: the session file is watched */
+.live { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.live.on { background: var(--green); box-shadow: 0 0 0 0 var(--green); animation: live 2.4s infinite; }
+.live.dirty { background: var(--yellow); }
+.live.ro { background: var(--orange); }
+.live.error { background: var(--red); }
+@keyframes live { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 60%, transparent); } 70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* the card */
+.http-card h2 { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: .02em; }
+.card-id { font-family: ui-monospace, monospace; }
+.card-state { margin-left: auto; margin-right: 26px; font-size: 15px; }
+.card-state.pass { color: var(--green); }
+.card-state.fail { color: var(--red); }
+.island.passed { border-left-color: var(--green); }
+.island.failed { border-left-color: var(--red); }
+.island.running { box-shadow: 0 0 0 1px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent); }
+.http-card .request .uri { font-weight: 600; }
+.where { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; min-height: 22px; }
+.env-chips { display: flex; gap: 4px; }
+.chip { --c: var(--muted); padding: 1px 10px; font-size: 11px; border-radius: 99px; opacity: .7; }
+.chip.on { --c: var(--green); opacity: 1; }
+.chip.default { --c: var(--green); opacity: 1; border-style: dashed; background: transparent; }
+.resolved { font: 11px ui-monospace, monospace; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.resolved.ok { color: color-mix(in srgb, var(--green) 70%, var(--muted)); }
+.resolved.bad { color: var(--red); white-space: normal; }
+.body-row { position: relative; margin-top: 8px; }
+.body-row .example { position: absolute; top: 6px; right: 8px; padding: 1px 8px; font-size: 11px; --c: var(--teal); }
+.http-card .io { margin-top: 8px; }
+.response-toggle summary .summary-line { margin-left: 8px; font-family: ui-monospace, monospace; }
+.result-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.result-tabs:empty { display: none; }
+.rtab { padding: 1px 8px; font: 11px ui-monospace, monospace; opacity: .7; }
+.rtab.pass { --c: var(--green); }
+.rtab.fail { --c: var(--red); }
+.rtab.on { opacity: 1; box-shadow: inset 0 0 0 1px var(--c); }
+.json-view { margin-top: 6px; max-height: 260px; overflow: auto; padding: 8px 10px; border-radius: 6px; background: #15171b;
+             font: 12px/1.55 ui-monospace, monospace; color: var(--text); }
+.json-view[hidden] { display: none; }
+.json-view .jin { padding-left: 16px; }
+.json-view .jk { color: #9cdcfe; cursor: pointer; }
+.json-view .jv { cursor: pointer; border-radius: 3px; padding: 0 2px; }
+.json-view .jv.string { color: #ce9178; }
+.json-view .jv.number { color: #b5cea8; }
+.json-view .jv.boolean, .json-view .jv.null { color: #569cd6; }
+.json-view .jv:hover, .json-view .jk:hover, .json-view .jb[data-len]:hover { background: color-mix(in srgb, var(--yellow) 25%, transparent); outline: 1px solid var(--yellow); }
+.json-view .jb[data-len] { cursor: pointer; }
+.json-view .jtop { margin-bottom: 4px; }
+.section-title { color: var(--yellow); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-top: 10px; }
+.section-title .hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); margin-left: 6px; }
+.assert-row { display: flex; gap: 6px; margin-top: 6px; align-items: center; }
+.assert-row input, .assert-row select { border-radius: 6px; padding: 5px 7px; }
+.assert-row .a-path { flex: 1.1; min-width: 0; }
+.assert-row .a-op { flex: none; width: 104px; }
+.assert-row .a-expected { flex: 1; min-width: 0; }
+.assert-row .a-result { width: 44px; text-align: center; font-weight: 700; cursor: help; }
+.assert-row .a-result.pass { color: var(--green); }
+.assert-row .a-result.fail { color: var(--red); }
+.assert-row .a-remove { --c: var(--red); padding: 0 10px; }
+.assert-row.just-added { animation: just-added 1.2s ease-out; }
+@keyframes just-added { from { background: color-mix(in srgb, var(--yellow) 30%, transparent); } }
+.a-add { --c: var(--yellow); margin-top: 6px; padding: 3px 10px; font-size: 11px; }
+.extractor label span { width: 70px; }
+.extractor .out { min-height: 0; }
+.more { margin-top: 8px; }
+.more summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.more textarea { margin-top: 6px; border-radius: 6px; }
+.more label span { width: 50px; }
+.more select { flex: 1; border-radius: 6px; padding: 4px 26px 4px 8px; }
+
+/* an agent's edit, as it happens */
+.island.agent-edit { animation: agent-edit 6s ease-out; }
+.island.agent-new { animation: agent-new 6s ease-out; }
+@keyframes agent-edit { 0%, 30% { box-shadow: 0 0 0 2px var(--yellow), 0 0 32px color-mix(in srgb, var(--yellow) 55%, transparent); } 100% { box-shadow: 0 4px 16px rgba(0,0,0,.35); } }
+@keyframes agent-new { 0% { opacity: 0; transform: scale(.94); } 12% { opacity: 1; transform: none; box-shadow: 0 0 0 2px var(--teal), 0 0 36px color-mix(in srgb, var(--teal) 60%, transparent); } 100% { box-shadow: 0 4px 16px rgba(0,0,0,.35); } }
+.agent-badge { position: absolute; top: -12px; left: 16px; z-index: 5; padding: 2px 10px; border-radius: 99px; font: 600 11px system-ui, sans-serif;
+               background: var(--yellow); color: #1b1b1b; box-shadow: 0 4px 12px rgba(0,0,0,.4); animation: badge 6s ease-out forwards; }
+@keyframes badge { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+#wires-pulse path.agent { --glow: var(--yellow); stroke: color-mix(in srgb, var(--yellow) 50%, white); }
+
+/* side panel */
+aside details > summary { margin-bottom: 6px; }
+#project .app { --accent: var(--teal); padding: 6px 8px; margin: 6px 0; border-radius: 8px; box-shadow: none; border-top-width: 1px; }
+#project .app summary { color: var(--text); font-weight: 500; }
+#project .app-envs { font: 11px ui-monospace, monospace; margin: 4px 0 6px; display: grid; gap: 2px; }
+#project .app-envs .muted { display: inline-block; width: 50px; }
+#project .routes { display: flex; flex-direction: column; gap: 3px; }
+#project .route { --c: var(--text); display: flex; gap: 8px; align-items: baseline; text-align: left; padding: 3px 8px; font: 12px ui-monospace, monospace; border-color: transparent; background: transparent; }
+#project .route:hover { background: color-mix(in srgb, var(--teal) 15%, transparent); }
+#project .route .m { font-weight: 700; width: 46px; flex: none; }
+.m.GET { color: var(--green); } .m.POST { color: var(--yellow); } .m.PUT, .m.PATCH { color: var(--blue); } .m.DELETE { color: var(--red); }
+#project .openapi { --c: var(--teal); margin-top: 6px; padding: 2px 10px; font-size: 11px; }
+#auth { --accent: var(--yellow); }
+#auth fieldset { margin: 8px 0; }
+#auth .auth-env { margin: 4px 0 8px; }
+#auth label span { width: 90px; font-size: 12px; }
+#activity { --accent: var(--yellow); }
+#activity .feed { display: flex; flex-direction: column; gap: 2px; max-height: 46vh; overflow: auto; }
+.act { display: grid; grid-template-columns: 34px auto 1fr; gap: 6px; font-size: 12px; padding: 3px 4px; border-radius: 5px; cursor: pointer; border-left: 2px solid var(--border); }
+.act:hover { background: color-mix(in srgb, var(--yellow) 10%, transparent); }
+.act .when { color: var(--muted); font: 10px ui-monospace, monospace; padding-top: 2px; }
+.act .who { color: var(--yellow); font-weight: 600; }
+.act .what { word-break: break-word; }
+.act.added { border-left-color: var(--teal); } .act.changed { border-left-color: var(--yellow); } .act.removed, .act.unlink, .act.fail, .act.error { border-left-color: var(--red); }
+.act.link { border-left-color: var(--blue); } .act.pass { border-left-color: var(--green); }
+
+/* files menu */
+.folder-name { font: 11px ui-monospace, monospace; color: var(--muted); padding: 0 8px 6px; word-break: break-all; }
+.session-list .row { display: flex; align-items: center; }
+.session-list .row .menu-item { flex: 1; min-width: 0; }
+.session-list .row .menu-item.current { color: var(--yellow); }
+.session-list .row .del { --c: var(--muted); padding: 0 8px; color: var(--muted); text-decoration: none; }
+.session-list .row ~ .empty { display: none; }
+
+/* dialogs */
+.graph-dialog { width: min(1000px, 94vw); }
+svg.kgraph { width: 100%; height: auto; background: var(--editor); border-radius: 8px; margin-top: 10px; }
+svg.kgraph .edge { fill: none; stroke: #7a8090; stroke-width: 1.4; }
+svg.kgraph .elabel { fill: var(--muted); font: 10px ui-monospace, monospace; text-anchor: middle; }
+svg.kgraph .gnode circle { fill: color-mix(in srgb, var(--teal) 14%, var(--panel)); stroke: var(--teal); stroke-width: 1.5; }
+svg.kgraph .gnode.used circle { fill: color-mix(in srgb, var(--yellow) 22%, var(--panel)); stroke: var(--yellow); stroke-width: 2.5; }
+svg.kgraph .gnode.extra rect { fill: var(--panel); stroke: var(--border); }
+svg.kgraph text { text-anchor: middle; fill: var(--text); }
+svg.kgraph .name { font: 600 13px system-ui, sans-serif; }
+svg.kgraph .sub { font: 10px ui-monospace, monospace; fill: var(--muted); }
+.vars-dialog h3 { font-size: 12px; margin: 14px 0 4px; text-transform: none; letter-spacing: 0; color: var(--text); }
+.vars-dialog table { width: 100%; border-collapse: collapse; font: 12px ui-monospace, monospace; }
+.vars-dialog td { padding: 4px 6px; border-bottom: 1px solid var(--border); vertical-align: top; word-break: break-all; }
+.vars-dialog td:first-child { color: var(--yellow); white-space: nowrap; width: 1%; }
+.vars-dialog td input { width: 100%; padding: 3px 6px; border-radius: 4px; }
+.vars-dialog td button, .vars-dialog .clear { --c: var(--red); padding: 0 8px; }
+.vars-dialog .clear { margin-top: 8px; padding: 3px 10px; }
+.vars-dialog .add-row { display: flex; gap: 6px; margin-top: 8px; }
+.vars-dialog .add-row input { flex: 1; border-radius: 6px; padding: 5px 7px; }
+.vars-dialog .add-row button { --c: var(--yellow); }
+
+/* Inside Jira's issue panel the iframe takes its height from the page: give the board a fixed one */
+html.forge, html.forge body { height: 720px; }
+.forge-size { display: block; height: 720px; width: 1px; pointer-events: none; visibility: hidden; }
+#addresses { --accent: var(--blue, #4c9aff); }
+#addresses fieldset { margin: 8px 0; }
+#addresses label span { width: 90px; font-size: 12px; }
+#addresses input { flex: 1; min-width: 0; }
+#addresses p { font-size: 12px; margin: 6px 0; }
+
+/* Only inside Jira */
+html:not(.forge) .jira-only { display: none !important; }
+.graph-confluence { margin: 10px 0 4px; padding-top: 8px; border-top: 1px solid #ffffff14; font-size: 12px; }
+.graph-confluence .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.graph-confluence .pages { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.graph-confluence .pages button { text-align: left; }
+#addresses .append-env { margin: 6px 0 2px; }
+
+/* In-page questions (ask() in app.js) */
+.ask-dialog { max-width: min(520px, 92vw); }
+.ask-dialog form { display: grid; gap: 10px; padding: 14px; }
+.ask-dialog .ask-text { margin: 0; white-space: pre-wrap; }
+.ask-dialog .ask-input { font: inherit; padding: 6px 8px; }
+.ask-dialog .ask-choices { display: grid; gap: 6px; max-height: 50vh; overflow: auto; }
+.ask-dialog .ask-choice { text-align: left; padding: 8px 10px; }
+.ask-dialog .row { display: flex; gap: 8px; justify-content: flex-end; }
+.graph-confluence .store-buttons { display: flex; flex-wrap: wrap; gap: 6px; }

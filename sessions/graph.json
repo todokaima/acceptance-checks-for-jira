@@ -1,0 +1,70 @@
+{
+  "name": "testclient",
+  "description": "The testclient stack (debugEditor-link/link/testlink/testclient): the shop and the kitchen. Dev is an example of a gateway environment: point its gateway and tokenUrl at a real one.",
+  "environments": {
+    "local": { "label": "Local" },
+    "dev": { "label": "Dev", "gateway": "https://api.dev.example.com" }
+  },
+  "defaults": {
+    "headers": { "Accept": "application/json", "Content-Type": "application/json" }
+  },
+  "auth": {
+    "keycloak": {
+      "type": "oauth2",
+      "grant": "client_credentials",
+      "env": {
+        "dev": { "tokenUrl": "https://sso.dev.example.com/realms/shop/protocol/openid-connect/token", "clientId": "acceptance", "scope": "openid" }
+      }
+    }
+  },
+  "apps": [
+    {
+      "id": "shop",
+      "name": "Shop (service1)",
+      "aliases": ["service1", "orders"],
+      "description": "Products and orders. An order POSTs a ticket to the kitchen and sends created / updated / done to orders.events.",
+      "prefix": "/shop",
+      "openapi": "/v3/api-docs",
+      "env": {
+        "local": { "baseUrl": "http://localhost:8085" },
+        "dev": { "auth": "keycloak" }
+      },
+      "routes": [
+        { "method": "POST", "path": "/orders", "name": "place an order", "body": { "product": "Coffee", "quantity": 2 },
+          "description": "201 with processingId and state created; 400 when quantity < 1; 404 for an unknown product" },
+        { "method": "GET", "path": "/orders/{processingId}", "name": "an order, with its ticket" },
+        { "method": "PUT", "path": "/orders/{processingId}", "name": "change an order", "body": { "quantity": 3 } },
+        { "method": "GET", "path": "/products", "name": "the products and prices" },
+        { "method": "PUT", "path": "/products/{name}", "name": "change a price", "body": { "price": 3.8 } }
+      ]
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen (service2)",
+      "aliases": ["service2", "tickets"],
+      "description": "A ticket per order, cooked for a few seconds (cooking, ready, served on kitchen.events), and the menu.",
+      "prefix": "/kitchen",
+      "openapi": "/v3/api-docs",
+      "env": {
+        "local": { "baseUrl": "http://localhost:8086" },
+        "dev": { "auth": "keycloak" }
+      },
+      "routes": [
+        { "method": "GET", "path": "/menu", "name": "the menu, with prep times" },
+        { "method": "PUT", "path": "/menu/{product}", "name": "change a dish", "body": { "price": 5.2, "prepSeconds": 5 } },
+        { "method": "POST", "path": "/tickets", "name": "a ticket (the shop does this)", "body": { "processingId": "$(processingId)", "product": "Coffee", "quantity": 1 } },
+        { "method": "GET", "path": "/tickets/{processingId}", "name": "a ticket" },
+        { "method": "PUT", "path": "/tickets/{processingId}", "name": "change a ticket", "body": { "quantity": 3 } },
+        { "method": "POST", "path": "/staff-meals", "name": "a staff meal (orders at the shop)", "body": { "product": "Cake" } }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "shop", "to": "kitchen", "label": "POST/GET/PUT /tickets" },
+    { "from": "kitchen", "to": "shop", "label": "GET /products, POST /orders" },
+    { "from": "shop", "to": "orders.events", "label": "created, updated, done" },
+    { "from": "orders.events", "to": "kitchen", "label": "done → served" },
+    { "from": "kitchen", "to": "kitchen.events", "label": "cooking, ready, served" },
+    { "from": "kitchen.events", "to": "shop", "label": "ready → done" }
+  ]
+}

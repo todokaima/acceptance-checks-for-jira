@@ -1,0 +1,6 @@
+node_modules/
+forge/static/panel/
+target/
+local/.env
+__pycache__/
+*.log

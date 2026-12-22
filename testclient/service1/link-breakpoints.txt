@@ -1,0 +1,6 @@
+# Breakpoints for this version of service1, one "class:line" per line. They're committed with the code, so each
+# commit has its own: ../../../link deploy sets them in that instance's debugview.
+com.example.service1.OrderController:72          # POST /orders checked; the order is about to be stored
+com.example.service1.OrderController:84          # service2's ticket is back
+com.example.service1.KitchenEventsListener:46    # kitchen.events said ready: the order is marked done
+com.example.service1.OrderController:122         # PUT /orders/{id}: service2 took the change
